@@ -47,39 +47,60 @@ function Test-ExcludedPath([string]$RelPath) {
     return $false
 }
 
-function Get-Manifest([string]$Root) {
-    $full = (Resolve-Path -LiteralPath $Root).ProviderPath.TrimEnd('\')
-    foreach ($i in $items) {
-        $entry = Join-Path $full $i
-        if (-not (Test-Path -LiteralPath $entry)) {
-            throw "Missing required package item: $entry"
+function Get-FilteredRelativeFiles([string]$RootDir, [string]$RelPath) {
+    $fullPath = Join-Path $RootDir $RelPath
+    if (-not (Test-Path -LiteralPath $fullPath)) {
+        throw "Missing required package item: $fullPath"
+    }
+    $item = Get-Item -LiteralPath $fullPath
+    if (-not $item.PSIsContainer) {
+        if (-not (Test-ExcludedPath $RelPath)) {
+            return @($RelPath)
         }
-        $files = if (Test-Path -LiteralPath $entry -PathType Container) {
-            Get-ChildItem -LiteralPath $entry -Recurse -File
+        return @()
+    }
+    $results = @()
+    foreach ($child in (Get-ChildItem -LiteralPath $fullPath -Force)) {
+        $childRel = Join-Path $RelPath $child.Name
+        if (Test-ExcludedPath $childRel) { continue }
+        if ($child.PSIsContainer) {
+            $results += @(Get-FilteredRelativeFiles -RootDir $RootDir -RelPath $childRel)
         } else {
-            @(Get-Item -LiteralPath $entry)
+            $results += $childRel
         }
-        foreach ($f in $files) {
-            $rel = $f.FullName.Substring($full.Length + 1)
-            if (Test-ExcludedPath $rel) { continue }
-            '{0} {1}' -f (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash, $rel
+    }
+    return $results
+}
+
+function Get-Sha256Hex([string]$Path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try {
+            return ([System.BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '')
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha.Dispose()
+    }
+}
+
+function Get-Manifest([string]$Root) {
+    foreach ($i in $items) {
+        foreach ($rel in @(Get-FilteredRelativeFiles -RootDir $Root -RelPath $i)) {
+            $fullFile = Join-Path $Root $rel
+            '{0} {1}' -f (Get-Sha256Hex -Path $fullFile), $rel
         }
     }
 }
 
 function Copy-FilteredItem([string]$SrcRoot, [string]$DestRoot, [string]$ItemName) {
-    $srcItem = Join-Path $SrcRoot $ItemName
-    if (Test-Path -LiteralPath $srcItem -PathType Leaf) {
-        Copy-Item -LiteralPath $srcItem -Destination (Join-Path $DestRoot $ItemName)
-        return
-    }
-    $fullSrc = (Resolve-Path -LiteralPath $SrcRoot).ProviderPath.TrimEnd('\')
-    foreach ($f in (Get-ChildItem -LiteralPath $srcItem -Recurse -File)) {
-        $rel = $f.FullName.Substring($fullSrc.Length + 1)
-        if (Test-ExcludedPath $rel) { continue }
+    foreach ($rel in @(Get-FilteredRelativeFiles -RootDir $SrcRoot -RelPath $ItemName)) {
+        $srcFile = Join-Path $SrcRoot $rel
         $targetFile = Join-Path $DestRoot $rel
         [void](New-Item -ItemType Directory -Force -Path (Split-Path -Parent $targetFile))
-        Copy-Item -LiteralPath $f.FullName -Destination $targetFile
+        Copy-Item -LiteralPath $srcFile -Destination $targetFile
     }
 }
 

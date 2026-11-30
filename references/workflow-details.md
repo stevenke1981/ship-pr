@@ -59,7 +59,7 @@ Users frequently keep scratch scripts, local config tweaks, or pre-existing stag
 - Default convention when none is prescribed:
   - Subject: `type(scope): imperative summary` (<= 72 characters, no trailing period)
   - Blank line + short bullet body explaining **what** changed and **why**
-- Always write commit messages and PR bodies to temporary UTF-8 files (`git commit -F <file>`, `gh pr create --body-file <file>`) and delete the temp files immediately after. This avoids PowerShell quoting corruption, shell escaping bugs, and Windows heredoc backslash truncation.
+- Always write commit messages and PR bodies to temporary UTF-8 files **without BOM** (`git commit -F <file>`, `gh pr create --body-file <file>`) and delete the temp files immediately after. This avoids PowerShell quoting corruption, shell escaping bugs, Windows heredoc backslash truncation, and Windows PowerShell 5.1 `Set-Content -Encoding UTF8` BOM prefixes (prefer Python UTF-8 or `[IO.File]::WriteAllText(..., [Text.UTF8Encoding]::new($false))`).
 
 ## 4. Push Divergence & Timeout Recovery
 
