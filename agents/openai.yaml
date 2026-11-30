@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ship PR"
+  short_description: "將指定改動安全送交 GitHub PR，核對分支與 fork 身分、執行驗證、追蹤最新 SHA 的 CI，並在授權時合併同步"
+  default_prompt: "使用 $ship-pr 檢視目前變更範圍、核對 base/head 與測試，並依我指定的終點送出或更新 GitHub PR。"
