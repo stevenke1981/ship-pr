@@ -1,6 +1,6 @@
 ---
 name: ship-pr
-description: Ship scoped Git changes as a GitHub pull request (送 PR / 開 PR / 提交並合併): isolate task files, verify base/head and forks, run checks, push a feature branch, open or update the PR, track CI on the exact head SHA, and merge/sync main when authorized. Use when the user asks to "ship PR", "open a PR", "commit and push PR", "open a draft PR", "update PR and watch CI", "merge PR into main", "送 PR", "開 PR", "開 draft PR", "續送 PR", "追到 CI 完成", "提交並合併", or requests an earlier stop point (local PR draft only, push branch only). Do NOT use for cutting versioned GitHub Releases or tags, reviewing another author's PR without shipping local changes, or routine local commits unrelated to a PR.
+description: 'Ship scoped Git changes as a GitHub pull request (送 PR / 開 PR / 提交並合併): isolate task files, verify base/head and forks, run checks, push a feature branch, open or update the PR, track CI on the exact head SHA, and merge/sync main when authorized. Use when the user asks to "ship PR", "open a PR", "commit and push PR", "open a draft PR", "update PR and watch CI", "merge PR into main", "送 PR", "開 PR", "開 draft PR", "續送 PR", "追到 CI 完成", "提交並合併", or requests an earlier stop point (local PR draft only, push branch only). Do NOT use for cutting versioned GitHub Releases or tags, reviewing another author''s PR without shipping local changes, or routine local commits unrelated to a PR.'
 license: MIT
 compatibility: Works across Claude Code, Codex, Antigravity (AGY), and Gemini CLI. Helper scripts require Python 3.9+, git, and GitHub CLI (gh) for remote GitHub operations.
 metadata:
@@ -106,6 +106,7 @@ For synthetic merge commits, rerun attempts, and missing-run diagnostics, read `
 
 1. Confirm the user explicitly authorized merging.
 2. Re-verify on the live PR: `headRefOid` equals the verified commit, `isDraft == false`, no conflicts (`mergeStateStatus`), required checks are green, and required reviews/branch protection rules are satisfied.
+   - **Stale green:** check when the passing run finished. If it is more than a few days old, or the toolchain or dependencies are unpinned (`nightly`, `latest`, no lockfile), re-run CI before merging; the same SHA can fail on a newer compiler.
 3. Pick the merge method allowed by the repository (check preflight's `allowed_merge_methods` and repo history; default to `--merge`, or `--squash` / `--rebase` when the repo or user specifies it) and **always** guard against races with `--match-head-commit`:
    ```bash
    gh pr merge <pr-number> --repo <base_owner>/<base_repo> --merge --match-head-commit <head_sha>
